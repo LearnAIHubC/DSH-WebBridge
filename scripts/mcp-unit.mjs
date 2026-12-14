@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { McpBridge } from '../src/mcp.js'
 import { createOps } from '../src/ops.js'
 import { createToolScope } from '../src/dsh.js'
-import { dslToJsonSchema } from '../src/tool.js'
+import { defineTool, dslToJsonSchema } from '../src/tool.js'
 import { createActivity } from '../src/activity.js'
 
 const schema = (name) => ({ name, description: name, parameters: { value: { type: 'string' } } })
@@ -71,6 +71,21 @@ test('DSH webbridge-prefixed tools without local ops execute through the scoped 
   assert.notEqual(outcome.result.isError, true)
   assert.equal(records[0].agent, 'session-B')
   assert.deepEqual(JSON.parse(records[0].calls[0].arguments), { value: 'status' })
+})
+
+test('DSH registration keeps the browser type filter inside properties', async () => {
+  const tool = defineTool({
+    name: 'webbridge_browser',
+    parameters: { action: { type: 'string', required: true }, type: { type: 'string' } },
+    execute: async args => args,
+  })
+  assert.equal(tool.parameters.type, 'object')
+  assert.deepEqual(tool.parameters.properties, { action: { type: 'string' }, type: { type: 'string' } })
+  assert.deepEqual(tool.parameters.required, ['action'])
+  assert.deepEqual(dslToJsonSchema(tool.parameters), tool.parameters)
+  const args = { action: 'network', type: 'xhr' }
+  assert.deepEqual(await tool.execute(args), args)
+  await assert.rejects(tool.execute({ type: 'xhr' }), /action is required/)
 })
 
 test('dynamic DSH JSON schemas retain real argument names and nested definitions', () => {

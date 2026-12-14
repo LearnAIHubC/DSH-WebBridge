@@ -4,10 +4,8 @@
  * The shipped `@deepseek-ai/dsh-tools` package cannot be imported from a bundle
  * that is *linked* from outside the DSH installation: Node resolves the bare
  * specifier from the bundle's real path, which is not inside the install tree.
- * Rather than copying host packages into the plugin, we re-create the only part
- * we used — argument validation wrapped around the caller's execute — and pass
- * the resulting plain definition to `ctx.tools.register`, which is the same
- * object shape the registry expects.
+ * Validate calls against the original parameter map, but register JSON Schema:
+ * DSH forwards the registered parameters directly to the model.
  */
 
 export function defineTool(definition) {
@@ -35,6 +33,7 @@ export function defineTool(definition) {
 
   return {
     ...definition,
+    parameters: dslToJsonSchema(parameters),
     async execute(args, exec) {
       const violations = validate(args)
       if (violations.length > 0) {
@@ -47,7 +46,7 @@ export function defineTool(definition) {
   }
 }
 
-/** Convert the DSH parameter DSL into JSON Schema for MCP clients. */
+/** Convert the DSH parameter DSL into JSON Schema for DSH and MCP clients. */
 export function dslToJsonSchema(parameters = {}) {
   // Agent-scoped DSH schemas are already JSON Schema. Converting them again
   // would advertise "type", "properties", and "required" as tool arguments.
